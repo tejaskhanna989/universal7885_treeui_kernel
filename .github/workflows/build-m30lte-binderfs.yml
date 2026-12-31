@@ -67,6 +67,10 @@ jobs:
           ./scripts/config --file out/.config -e CONFIG_ANDROID_BINDERFS
           ./scripts/config --file out/.config -e CONFIG_SYSVIPC
           make O=out olddefconfig
+          # The legacy firmware .incbin is resolved from O=out by the assembler.
+          mkdir -p out/firmware
+          install -m 0644 firmware/exynos7885_acpm_fvp.fw out/firmware/exynos7885_acpm_fvp.fw
+          test "$(sha256sum out/firmware/exynos7885_acpm_fvp.fw | cut -d' ' -f1)" = 3793478b6df52fe760a89cbcfb258a9c489365ee2d13d9dae8df2f161abadb61
           make -j"$(nproc)" O=out
 
       - name: Validate config and Binder symbols
