@@ -11,6 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    env:
+      # This tree's sdcardfs selector uses the Android letter directory.
+      # q is a tracked symlink to the available p implementation.
+      ANDROID_MAJOR_VERSION: q
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -34,6 +38,14 @@ jobs:
         run: |
           /opt/aarch64-linux-android-4.9/bin/aarch64-linux-android-gcc --version | head -1
           make --version | head -1
+
+      - name: Validate M30 sdcardfs source selection
+        run: |
+          set -euxo pipefail
+          test "$ANDROID_MAJOR_VERSION" = q
+          test -f "fs/sdcardfs/$ANDROID_MAJOR_VERSION/Kconfig"
+          test -f "fs/sdcardfs/$ANDROID_MAJOR_VERSION/Makefile"
+          printf 'ANDROID_MAJOR_VERSION=%s -> %s\\n' "$ANDROID_MAJOR_VERSION" "$(readlink -f "fs/sdcardfs/$ANDROID_MAJOR_VERSION")"
 
       - name: Build (exynos7885-m30lte_defconfig)
         env:
