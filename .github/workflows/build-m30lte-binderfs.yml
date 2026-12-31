@@ -20,6 +20,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Fetch required Exynos7885 ACPM firmware (pinned)
+        run: |
+          set -euxo pipefail
+          firmware=firmware/exynos7885_acpm_fvp.fw
+          url=https://raw.githubusercontent.com/gta3xlwifi-dev/android_kernel_gta3xlwifi/00e4b9481434f9b0b644925a9bb2feaf3940219d/firmware/exynos7885_acpm_fvp.fw
+          curl --fail --location --retry 3 --output "$firmware" "$url"
+          echo '3793478b6df52fe760a89cbcfb258a9c489365ee2d13d9dae8df2f161abadb61  firmware/exynos7885_acpm_fvp.fw' | sha256sum --check --strict
+          test "$(stat -c %s "$firmware")" -eq 12288
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
