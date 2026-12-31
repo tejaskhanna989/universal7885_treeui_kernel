@@ -5201,10 +5201,10 @@ err_bad_arg:
 	return ret;
 }
 
-static int binder_open(struct inode *nodp, struct file *filp)
+static int binder_open_for_device(struct inode *nodp, struct file *filp,
+				  struct binder_device *binder_dev)
 {
 	struct binder_proc *proc;
-	struct binder_device *binder_dev;
 
 	binder_debug(BINDER_DEBUG_OPEN_CLOSE, "%s: %d:%d\n", __func__,
 		     current->group_leader->pid, current->pid);
@@ -5226,8 +5226,6 @@ static int binder_open(struct inode *nodp, struct file *filp)
 		proc->default_priority.prio = NICE_TO_PRIO(0);
 	}
 
-	binder_dev = container_of(filp->private_data, struct binder_device,
-				  miscdev);
 	proc->context = &binder_dev->context;
 	binder_alloc_init(&proc->alloc);
 
@@ -5259,6 +5257,15 @@ static int binder_open(struct inode *nodp, struct file *filp)
 	}
 
 	return 0;
+}
+
+static int binder_open(struct inode *nodp, struct file *filp)
+{
+	struct binder_device *binder_dev;
+
+	binder_dev = container_of(filp->private_data, struct binder_device,
+				  miscdev);
+	return binder_open_for_device(nodp, filp, binder_dev);
 }
 
 static int binder_flush(struct file *filp, fl_owner_t id)
@@ -6126,6 +6133,154 @@ BINDER_DEBUG_ENTRY(stats);
 BINDER_DEBUG_ENTRY(transactions);
 BINDER_DEBUG_ENTRY(transaction_log);
 
+
+#ifdef CONFIG_ANDROID_BINDERFS
+#include <linux/magic.h>
+#include <linux/mount.h>
+#include <linux/seq_file.h>
+
+#define BINDERFS_SUPER_MAGIC	0x6c6f6f70
+
+static int binderfs_binder_device_open(struct inode *inode, struct file *filp)
+{
+	struct binder_device *binder_dev = inode->i_private;
+
+	if (!binder_dev)
+		return -ENODEV;
+	return binder_open_for_device(inode, filp, binder_dev);
+}
+
+static const struct file_operations binderfs_device_fops = {
+	.owner = THIS_MODULE,
+	.poll = binder_poll,
+	.unlocked_ioctl = binder_ioctl,
+	.compat_ioctl = binder_ioctl,
+	.mmap = binder_mmap,
+	.open = binderfs_binder_device_open,
+	.flush = binder_flush,
+	.release = binder_release,
+};
+
+static char *binderfs_next_opt(char **s)
+{
+	char *p = *s;
+	char *q;
+
+	if (!p)
+		return NULL;
+	q = strpbrk(p, ",");
+	if (q) {
+		*q = '\0';
+		*s = q + 1;
+	} else {
+		*s = NULL;
+	}
+	return p;
+}
+
+static void binderfs_parse_mount_opts(char *data)
+{
+	char *p = data;
+	char *opt;
+
+	while ((opt = binderfs_next_opt(&p)) != NULL) {
+		/* Accept "stats=global" (and others) without failing mount.
+		 * The GSI init.rc passes stats=global.
+		 */
+		pr_info("binderfs: mount option %s\n", opt);
+	}
+}
+
+static int binderfs_fill_super(struct super_block *sb, void *data, int silent)
+{
+	struct inode *root_inode;
+	struct binder_device *device;
+	int minor = 0;
+	int ret;
+	static const struct tree_descr files[] = { {""} };
+
+	sb->s_blocksize = PAGE_SIZE;
+	sb->s_blocksize_bits = PAGE_SHIFT;
+	sb->s_magic = BINDERFS_SUPER_MAGIC;
+	sb->s_op = &simple_super_operations;
+	sb->s_time_gran = 1;
+
+	ret = simple_fill_super(sb, BINDERFS_SUPER_MAGIC, files);
+	if (ret)
+		return ret;
+
+	root_inode = sb->s_root->d_inode;
+	root_inode->i_uid = GLOBAL_ROOT_UID;
+	root_inode->i_gid = GLOBAL_ROOT_GID;
+	root_inode->i_mode = S_IFDIR | 0755;
+
+	if (data) {
+		char *opts;
+
+		opts = kstrdup(data, GFP_KERNEL);
+		if (!opts)
+			return -ENOMEM;
+		binderfs_parse_mount_opts(opts);
+		kfree(opts);
+	}
+
+	hlist_for_each_entry(device, &binder_devices, hlist) {
+		struct inode *inode;
+		struct dentry *dentry;
+		const char *name = device->context.name;
+
+		if (!name)
+			continue;
+
+		dentry = d_alloc_name(sb->s_root, name);
+		if (!dentry)
+			return -ENOMEM;
+
+		inode = new_inode(sb);
+		if (!inode) {
+			dput(dentry);
+			return -ENOMEM;
+		}
+
+		inode->i_ino = (unsigned long)minor + 2;
+		inode->i_mtime = inode->i_atime = inode->i_ctime = CURRENT_TIME;
+		init_special_inode(inode, S_IFCHR | 0666, MKDEV(0, minor + 1));
+		/* Override def_chr_fops installed by init_special_inode(). */
+		inode->i_fop = &binderfs_device_fops;
+		inode->i_private = device;
+		d_add(dentry, inode);
+		minor++;
+	}
+
+	return 0;
+}
+
+static struct dentry *binderfs_mount(struct file_system_type *fs_type,
+				     int flags, const char *dev_name,
+				     void *data)
+{
+	return mount_nodev(fs_type, flags, data, binderfs_fill_super);
+}
+
+static struct file_system_type binderfs_type = {
+	.name		= "binder",
+	.mount		= binderfs_mount,
+	.kill_sb	= kill_litter_super,
+};
+
+int __init init_binderfs(void)
+{
+	int ret;
+
+	ret = register_filesystem(&binderfs_type);
+	if (ret)
+		pr_err("binderfs: failed to register filesystem\n");
+	else
+		pr_info("binderfs: registered\n");
+	return ret;
+}
+#endif /* CONFIG_ANDROID_BINDERFS */
+
 static int __init init_binder_device(const char *name)
 {
 	int ret;
@@ -6143,11 +6298,21 @@ static int __init init_binder_device(const char *name)
 	binder_device->context.name = name;
 	mutex_init(&binder_device->context.context_mgr_node_lock);
 
+#ifdef CONFIG_ANDROID_BINDERFS
+	/*
+	 * When binderfs is enabled, expose binder devices via binderfs.
+	 * Do not register legacy misc devices at the same paths because
+	 * Android 16 GSI init.rc mounts binderfs and creates /dev/binder*
+	 * symlinks to /dev/binderfs/*.
+	 */
+	ret = 0;
+#else
 	ret = misc_register(&binder_device->miscdev);
 	if (ret < 0) {
 		kfree(binder_device);
 		return ret;
 	}
+#endif
 
 	hlist_add_head(&binder_device->hlist, &binder_devices);
 
@@ -6222,11 +6387,19 @@ static int __init binder_init(void)
 			goto err_init_binder_device_failed;
 	}
 
+#ifdef CONFIG_ANDROID_BINDERFS
+	ret = init_binderfs();
+	if (ret)
+		goto err_init_binder_device_failed;
+#endif
+
 	return ret;
 
 err_init_binder_device_failed:
 	hlist_for_each_entry_safe(device, tmp, &binder_devices, hlist) {
+#ifndef CONFIG_ANDROID_BINDERFS
 		misc_deregister(&device->miscdev);
+#endif
 		hlist_del(&device->hlist);
 		kfree(device);
 	}

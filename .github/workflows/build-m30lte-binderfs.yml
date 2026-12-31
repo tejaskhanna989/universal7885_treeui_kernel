@@ -1,0 +1,94 @@
+name: Build M30LTE TreeUI BinderFS
+
+on:
+  push:
+    branches: [ "binderfs-m30-android16" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache flex libssl-dev \
+            libncurses5-dev libelf-dev dwarves python3 git curl xz-utils
+
+      - name: Fetch AOSP GCC 4.9 aarch64 toolchain (pinned branch)
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 -b android-10.0.0_r47 \
+            https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 \
+            /opt/aarch64-linux-android-4.9
+
+      - name: Toolchain info
+        run: |
+          /opt/aarch64-linux-android-4.9/bin/aarch64-linux-android-gcc --version | head -1
+          make --version | head -1
+
+      - name: Build (exynos7885-m30lte_defconfig)
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          CROSS_COMPILE: /opt/aarch64-linux-android-4.9/bin/aarch64-linux-android-
+        run: |
+          set -euxo pipefail
+          make O=out exynos7885-m30lte_defconfig
+          ./scripts/config --file out/.config -e CONFIG_ANDROID_BINDERFS
+          ./scripts/config --file out/.config -e CONFIG_SYSVIPC
+          make O=out olddefconfig
+          make -j"$(nproc)" O=out
+
+      - name: Validate config and Binder symbols
+        run: |
+          set -euxo pipefail
+          cfg=out/.config
+          grep -qx 'CONFIG_ANDROID_BINDER_IPC=y' "$cfg"
+          grep -qx 'CONFIG_ANDROID_BINDERFS=y' "$cfg"
+          grep -qx 'CONFIG_SYSVIPC=y' "$cfg"
+          for k in CONFIG_AUTOFS4_FS CONFIG_OVERLAY_FS CONFIG_BPF_SYSCALL CONFIG_USER_NS; do
+            grep -E "^(${k}=|# ${k} is not set)" "$cfg" || true
+          done | tee out/config-audit.txt
+
+      - name: Boot packaging assumptions check (no flashing)
+        run: |
+          set -euxo pipefail
+          KERNEL=out/arch/arm64/boot/Image
+          test -f "$KERNEL"
+          ls -lh out/arch/arm64/boot/ | tee out/boot-files.txt
+          python3 - <<'PY'
+          import os
+          k=os.stat('out/arch/arm64/boot/Image').st_size
+          limit=32*1024*1024
+          page=2048
+          print('kernel_bytes=',k)
+          print('page_size_assumed=',page)
+          print('boot_partition_limit_bytes=',limit)
+          print('kernel_within_32m=', k < limit)
+          # Note: full boot image also includes ramdisk+dtb+header padding; this is a size sanity check only.
+          assert k < limit
+          PY
+          sha256sum out/arch/arm64/boot/Image* out/.config > out/checksums.sha256 || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m30lte-treeui-binderfs
+          path: |
+            out/arch/arm64/boot/Image*
+            out/.config
+            out/config-audit.txt
+            out/boot-files.txt
+            out/checksums.sha256
+            out/include/generated/compile.h
+          if-no-files-found: warn

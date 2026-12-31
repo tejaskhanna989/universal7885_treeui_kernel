@@ -41,6 +41,18 @@ config ANDROID_BINDER_IPC_SELFTEST
 	  exhaustively with combinations of various buffer sizes and
 	  alignments.
 
+config ANDROID_BINDERFS
+	bool "Android Binderfs filesystem"
+	depends on ANDROID_BINDER_IPC
+	default n
+	---help---
+	  Binderfs is a pseudo-filesystem for Android binder devices.
+	  It allows Android 16 GSI init to mount binderfs and access
+	  binder, hwbinder, and vndbinder nodes from /dev/binderfs.
+
+	  This minimal backport is intended for 4.4 kernels booting
+	  newer Android userspace. If unsure, say N.
+
 endif # if ANDROID
 
 endmenu
