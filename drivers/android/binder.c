@@ -6197,12 +6197,11 @@ static int binderfs_fill_super(struct super_block *sb, void *data, int silent)
 	struct binder_device *device;
 	int minor = 0;
 	int ret;
-	static const struct tree_descr files[] = { {""} };
+	static struct tree_descr files[] = { {""} };
 
 	sb->s_blocksize = PAGE_SIZE;
 	sb->s_blocksize_bits = PAGE_SHIFT;
 	sb->s_magic = BINDERFS_SUPER_MAGIC;
-	sb->s_op = &simple_super_operations;
 	sb->s_time_gran = 1;
 
 	ret = simple_fill_super(sb, BINDERFS_SUPER_MAGIC, files);
@@ -6303,7 +6302,7 @@ static int __init init_binder_device(const char *name)
 	 * When binderfs is enabled, expose binder devices via binderfs.
 	 * Do not register legacy misc devices at the same paths because
 	 * Android 16 GSI init.rc mounts binderfs and creates /dev/binder*
-	 * symlinks to /dev/binderfs/*.
+	 * symlinks into the binderfs mount.
 	 */
 	ret = 0;
 #else
