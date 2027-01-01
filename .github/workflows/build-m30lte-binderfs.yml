@@ -2,7 +2,7 @@ name: Build M30LTE TreeUI BinderFS
 
 on:
   push:
-    branches: [ "binderfs-m30-android16" ]
+    branches: [ "binderfs-m30-android16", "android16-eureka-compat" ]
   workflow_dispatch:
 
 permissions:
@@ -66,6 +66,10 @@ jobs:
           make O=out exynos7885-m30lte_defconfig
           ./scripts/config --file out/.config -e CONFIG_ANDROID_BINDERFS
           ./scripts/config --file out/.config -e CONFIG_SYSVIPC
+          # Android 16 GSI facility candidates informed by Eureka Exynos7885 A-series work.
+          for k in CONFIG_BPF_SYSCALL CONFIG_USER_NS CONFIG_OVERLAY_FS CONFIG_AUTOFS4_FS CONFIG_FANOTIFY CONFIG_CGROUP_PIDS CONFIG_CGROUP_DEVICE; do
+            ./scripts/config --file out/.config -e "$k"
+          done
           make O=out olddefconfig
           # The legacy firmware .incbin is resolved from O=out by the assembler.
           mkdir -p out/firmware
@@ -80,6 +84,9 @@ jobs:
           grep -qx 'CONFIG_ANDROID_BINDER_IPC=y' "$cfg"
           grep -qx 'CONFIG_ANDROID_BINDERFS=y' "$cfg"
           grep -qx 'CONFIG_SYSVIPC=y' "$cfg"
+          for k in CONFIG_BPF_SYSCALL CONFIG_USER_NS CONFIG_OVERLAY_FS CONFIG_AUTOFS4_FS CONFIG_FANOTIFY CONFIG_CGROUP_PIDS CONFIG_CGROUP_DEVICE; do
+            grep -qx "$k=y" "$cfg" || { echo "Kconfig dropped or lacks $k"; exit 1; }
+          done
           for k in CONFIG_AUTOFS4_FS CONFIG_OVERLAY_FS CONFIG_BPF_SYSCALL CONFIG_USER_NS; do
             grep -E "^(${k}=|# ${k} is not set)" "$cfg" || true
           done | tee out/config-audit.txt
