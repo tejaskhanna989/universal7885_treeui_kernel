@@ -5268,3 +5268,15 @@ CONFIG_OID_REGISTRY=y
 # CONFIG_SG_SPLIT is not set
 CONFIG_ARCH_HAS_SG_CHAIN=y
 # CONFIG_FPSIMD_CORRUPTION_DETECT is not set
+
+#
+# Android 16 GSI compatibility candidates (Eureka Exynos 7885 reference)
+# CI verifies Kconfig retains these options before producing an artifact.
+#
+CONFIG_BPF_SYSCALL=y
+CONFIG_USER_NS=y
+CONFIG_OVERLAY_FS=y
+CONFIG_AUTOFS4_FS=y
+CONFIG_FANOTIFY=y
+CONFIG_CGROUP_PIDS=y
+CONFIG_CGROUP_DEVICE=y
