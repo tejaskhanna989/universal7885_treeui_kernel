@@ -103,13 +103,36 @@ jobs:
           grep -E '^(CONFIG_SECURITY_SELINUX|CONFIG_BPF_SYSCALL|CONFIG_SOC_EXYNOS|CONFIG_EXYNOS|CONFIG_ANDROID_BINDER)' out/.config | tee out/m30-config-audit.txt
           cp out/.config out/m30lte-eureka.config
 
+      - name: Remove donor SELinux include shadowing
+        run: |
+          set -euxo pipefail
+          # The build output showed -I../../security/selinux/include before
+          # Eureka's own include directory. From eureka/out that path resolves
+          # into this repository's legacy M30 4.4.185 donor headers, causing
+          # hooks.c to compile against an older objsec.h without LABEL_* and
+          # bpf_security_struct. This workflow builds Eureka, not donor SELinux.
+          DONOR="$GITHUB_WORKSPACE/security/selinux/include"
+          EUREKA="$GITHUB_WORKSPACE/eureka/security/selinux/include"
+          test -f "$DONOR/objsec.h"
+          test -f "$EUREKA/objsec.h"
+          grep -q 'enum label_initialized' "$EUREKA/objsec.h"
+          grep -q 'struct bpf_security_struct' "$EUREKA/objsec.h"
+          if grep -q 'enum label_initialized' "$DONOR/objsec.h"; then
+            echo "Donor header unexpectedly matches Eureka; refusing automatic move."
+            exit 1
+          fi
+          mv "$DONOR" "$DONOR.m30-reference-only"
+          test ! -e "$DONOR"
+          echo "Legacy M30 SELinux headers moved out of Eureka's include search path."
+
       - name: Audit SELinux header visibility before compilation
         working-directory: eureka
         run: |
           set -euxo pipefail
           test -f security/selinux/include/objsec.h
           grep -nE 'ifndef|define|LABEL_INITIALIZED|struct bpf_security_struct' security/selinux/include/objsec.h
-          grep -Rnw --include='*.h' --include='*.c' . -e '_SELINUX_OBJSEC_H_' | head -80 || true
+          grep -Rnw --include='*.h' --include='*.c' security/selinux include -e '_SELINUX_OBJSEC_H_' | head -80 || true
+          test ! -e "$GITHUB_WORKSPACE/security/selinux/include"
           grep -nE 'LABEL_INITIALIZED|bpf_security_struct' security/selinux/include/objsec.h
           grep -E 'CONFIG_SECURITY_SELINUX|CONFIG_BPF_SYSCALL' out/.config || true
           echo "No source/header guard rewriting is performed."
