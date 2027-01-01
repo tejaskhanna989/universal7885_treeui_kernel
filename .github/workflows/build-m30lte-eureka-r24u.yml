@@ -1,0 +1,160 @@
+name: M30LTE Eureka R24U Android 16 kernel port
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "m30lte-eureka-r24u-port" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-m30lte:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      ARCH: arm64
+      ANDROID_MAJOR_VERSION: r
+      LOCALVERSION: -M30LTE-Eureka16
+      KERNEL_REPO: HyperRamzey/Eureka-Kernel-R24U
+      KERNEL_REF: rom-crdroid16
+    steps:
+      - name: Checkout M30 board source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex git libelf-dev \
+            libncurses5-dev libssl-dev python3 rsync unzip wget zstd axel \
+            device-tree-compiler zip
+
+      - name: Fetch Eureka Android 16 kernel source
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 --branch "$KERNEL_REF" \
+            "https://github.com/$KERNEL_REPO.git" eureka
+          git -C eureka rev-parse HEAD | tee eureka-source-commit.txt
+          grep -q '^VERSION = 4$' eureka/Makefile
+          grep -q '^PATCHLEVEL = 4$' eureka/Makefile
+          grep -q '^SUBLEVEL = 302$' eureka/Makefile
+
+      - name: Install pinned Neutron Clang 24 toolchain
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/toolchains/neutron-clang"
+          cd "$HOME/toolchains/neutron-clang"
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman \
+            -o antman
+          chmod +x antman
+          ./antman -S=06092026
+          test -x bin/clang
+          test -x bin/ld.lld
+          bin/clang --version | head -2
+
+      - name: Port M30LTE board DTS into Eureka tree
+        run: |
+          set -euxo pipefail
+          SRC="$GITHUB_WORKSPACE/arch/arm64/boot/dts/exynos"
+          DST="$GITHUB_WORKSPACE/eureka/arch/arm64/boot/dts/exynos/dtb"
+          test -f "$SRC/exynos7904-m30lte_swa_open_04.dts"
+          mkdir -p "$DST"
+          # Bring across M30-specific board files; preserve Eureka's newer
+          # common Exynos7885/7904 SoC descriptions when they already exist.
+          for pattern in 'exynos7904-m30lte*' 'display-lcd_m30_common.dtsi' \
+                         'battery_data_m30lte_common.dtsi' \
+                         'modem-s327ap-sipc-pdata.dtsi' \
+                         'exynos7884-rmem.dtsi' 'exynos7904-mali.dtsi'; do
+            for f in "$SRC"/$pattern; do
+              [ -f "$f" ] || continue
+              cp -n "$f" "$DST/"
+            done
+          done
+          test -f "$DST/exynos7904-m30lte_swa_open_04.dts"
+          # Register the M30 rev03/rev04 board DTB as a build target.
+          grep -q 'exynos7904-m30lte_swa_open_04.dtb' \
+            eureka/arch/arm64/boot/dts/Makefile || \
+            printf '\ndtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb\n' \
+              >> eureka/arch/arm64/boot/dts/Makefile
+          echo 'M30 DTS source set:'
+          find "$DST" -maxdepth 1 -type f -name '*m30*' -printf '%f\n' | sort
+
+      - name: Configure M30 hardware on Eureka M20 Exynos7904 baseline
+        working-directory: eureka
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/toolchains/neutron-clang/bin:$PATH"
+          export LD_LIBRARY_PATH="$HOME/toolchains/neutron-clang/lib"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export CLANG_TRIPLE=aarch64-linux-gnu-
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r \
+            full/exynos7885-m20_defconfig
+          # The M30's existing 4.4.185 defconfig selects the legacy
+          # JACKPOTLTE_EUR_OPEN machine symbol. R24U has no M30 machine
+          # defconfig, so retain the supported 7904 M20 platform baseline and
+          # explicitly enable the M30-only input driver carried by this tree.
+          ./scripts/config --file out/.config --enable CONFIG_SOC_EXYNOS7885
+          ./scripts/config --file out/.config --enable CONFIG_SOC_EXYNOS7884
+          ./scripts/config --file out/.config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
+          ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDER_IPC
+          ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDERFS
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
+          grep -qx 'CONFIG_SOC_EXYNOS7885=y' out/.config
+          grep -qx 'CONFIG_TOUCHSCREEN_MELFAS_MSS100=y' out/.config
+          grep -qx 'CONFIG_ANDROID_BINDERFS=y' out/.config
+          grep -qx 'CONFIG_ANDROID_BINDER_IPC=y' out/.config
+          cp out/.config out/m30lte-eureka.config
+
+      - name: Build kernel and M30 rev03 device tree
+        working-directory: eureka
+        env:
+          PATH: ${{ github.workspace }}/../toolchains/neutron-clang/bin:${{ env.PATH }}
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/toolchains/neutron-clang/bin:$PATH"
+          export LD_LIBRARY_PATH="$HOME/toolchains/neutron-clang/lib"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export KBUILD_BUILD_USER=OpenAI
+          export KBUILD_BUILD_HOST=github-actions
+          echo > .scmversion
+          make O=out -j2 ARCH=arm64 ANDROID_MAJOR_VERSION=r \
+            CC=clang HOSTCC=clang HOSTCXX=clang++ \
+            LLVM_DIS=llvm-dis AR=llvm-ar NM=llvm-nm LD=ld.lld \
+            OBJDUMP=llvm-objdump STRIP=llvm-strip
+          test -s out/arch/arm64/boot/Image
+          test -s out/arch/arm64/boot/dtb.img
+          test -s out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+          strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.4.302'
+
+      - name: Validate candidate and upload build evidence
+        if: always()
+        run: |
+          set -euxo pipefail
+          mkdir -p artifacts
+          cp eureka/out/.config artifacts/m30lte-eureka.config 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/Image artifacts/Image 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/dtb.img artifacts/dtb.img 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb artifacts/m30lte-rev03.dtb 2>/dev/null || true
+          cp eureka-source-commit.txt artifacts/ 2>/dev/null || true
+          if [ -f eureka/out/arch/arm64/boot/Image ]; then
+            sha256sum eureka/out/arch/arm64/boot/Image > artifacts/SHA256SUMS
+            stat -c 'Image_bytes=%s' eureka/out/arch/arm64/boot/Image > artifacts/image-size.txt
+            strings eureka/out/arch/arm64/boot/Image | grep -m1 'Linux version' >> artifacts/image-size.txt || true
+          fi
+          tar -czf artifacts/build-logs.tar.gz eureka/out/.config eureka/out/.config.old \
+            eureka/out/arch/arm64/boot 2>/dev/null || true
+          echo 'This workflow builds kernel/DTB only. It does not create a flashable image or write to a device.'
+        shell: bash
+
+      - name: Upload M30LTE Eureka build artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m30lte-eureka-r24u-android16
+          path: artifacts/
+          if-no-files-found: warn
