@@ -110,6 +110,66 @@ jobs:
           grep -qx 'CONFIG_ANDROID_BINDER_IPC=y' out/.config
           cp out/.config out/m30lte-eureka.config
 
+      - name: Isolate Eureka SELinux object header guard
+        working-directory: eureka
+        run: |
+          set -euxo pipefail
+          # The first compile showed hooks.c seeing neither LABEL_INITIALIZED
+          # nor bpf_security_struct from objsec.h. Give this header a unique
+          # guard so an unrelated predefinition cannot silently suppress it.
+          sed -i 's/_SELINUX_OBJSEC_H_/EUREKA_R24U_SELINUX_OBJSEC_H/g' \\
+            security/selinux/include/objsec.h
+          grep -q '^#ifndef EUREKA_R24U_SELINUX_OBJSEC_H        working-directory: eureka
+        run: |
+          set -euxo pipefail
+          export PATH="$HOME/toolchains/neutron-clang/bin:$PATH"
+          export LD_LIBRARY_PATH="$HOME/toolchains/neutron-clang/lib"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export KBUILD_BUILD_USER=OpenAI
+          export KBUILD_BUILD_HOST=github-actions
+          echo > .scmversion
+          make O=out -j2 ARCH=arm64 ANDROID_MAJOR_VERSION=r \
+            CC=clang HOSTCC=clang HOSTCXX=clang++ \
+            LLVM_DIS=llvm-dis AR=llvm-ar NM=llvm-nm LD=ld.lld \
+            OBJDUMP=llvm-objdump STRIP=llvm-strip 2>&1 | tee out/build.log
+          test -s out/arch/arm64/boot/Image
+          test -s out/arch/arm64/boot/dtb.img
+          test -s out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+          strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.4.302'
+
+      - name: Validate candidate and upload build evidence
+        if: always()
+        run: |
+          set -euxo pipefail
+          mkdir -p artifacts
+          cp eureka/out/.config artifacts/m30lte-eureka.config 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/Image artifacts/Image 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/dtb.img artifacts/dtb.img 2>/dev/null || true
+          cp eureka/out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb artifacts/m30lte-rev03.dtb 2>/dev/null || true
+          cp eureka-source-commit.txt artifacts/ 2>/dev/null || true
+          cp eureka/out/build.log artifacts/ 2>/dev/null || true
+          if [ -f eureka/out/arch/arm64/boot/Image ]; then
+            sha256sum eureka/out/arch/arm64/boot/Image > artifacts/SHA256SUMS
+            stat -c 'Image_bytes=%s' eureka/out/arch/arm64/boot/Image > artifacts/image-size.txt
+            strings eureka/out/arch/arm64/boot/Image | grep -m1 'Linux version' >> artifacts/image-size.txt || true
+          fi
+          tar -czf artifacts/build-logs.tar.gz eureka/out/.config eureka/out/.config.old \
+            eureka/out/arch/arm64/boot 2>/dev/null || true
+          echo 'This workflow builds kernel/DTB only. It does not create a flashable image or write to a device.'
+        shell: bash
+
+      - name: Upload M30LTE Eureka build artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m30lte-eureka-r24u-android16
+          path: artifacts/
+          if-no-files-found: warn
+ \\
+            security/selinux/include/objsec.h
+
       - name: Build kernel and M30 rev03 device tree
         working-directory: eureka
         run: |
