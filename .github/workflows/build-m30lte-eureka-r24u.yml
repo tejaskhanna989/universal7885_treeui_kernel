@@ -26,15 +26,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ccache curl flex git libelf-dev \
-            libncurses5-dev libssl-dev python3 rsync unzip wget zstd axel \
-            device-tree-compiler zip
+            bc bison build-essential ccache curl flex git gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi libelf-dev libncurses5-dev libssl-dev \
+            python3 rsync unzip wget zstd axel device-tree-compiler zip
 
       - name: Fetch Eureka Android 16 kernel source
         run: |
           set -euxo pipefail
           git clone --depth=1 --branch "$KERNEL_REF" \
             "https://github.com/$KERNEL_REPO.git" eureka
+          git -C eureka submodule update --init --depth 1 KernelSU
+          test -f eureka/KernelSU/kernel/Kconfig || test -f eureka/KernelSU/Kconfig
           git -C eureka rev-parse HEAD | tee eureka-source-commit.txt
           grep -q '^VERSION = 4$' eureka/Makefile
           grep -q '^PATCHLEVEL = 4$' eureka/Makefile
