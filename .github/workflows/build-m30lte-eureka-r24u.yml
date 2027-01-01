@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-m30lte:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       ARCH: arm64
@@ -110,8 +110,6 @@ jobs:
 
       - name: Build kernel and M30 rev03 device tree
         working-directory: eureka
-        env:
-          PATH: ${{ github.workspace }}/../toolchains/neutron-clang/bin:${{ env.PATH }}
         run: |
           set -euxo pipefail
           export PATH="$HOME/toolchains/neutron-clang/bin:$PATH"
@@ -125,7 +123,7 @@ jobs:
           make O=out -j2 ARCH=arm64 ANDROID_MAJOR_VERSION=r \
             CC=clang HOSTCC=clang HOSTCXX=clang++ \
             LLVM_DIS=llvm-dis AR=llvm-ar NM=llvm-nm LD=ld.lld \
-            OBJDUMP=llvm-objdump STRIP=llvm-strip
+            OBJDUMP=llvm-objdump STRIP=llvm-strip 2>&1 | tee out/build.log
           test -s out/arch/arm64/boot/Image
           test -s out/arch/arm64/boot/dtb.img
           test -s out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
@@ -141,6 +139,7 @@ jobs:
           cp eureka/out/arch/arm64/boot/dtb.img artifacts/dtb.img 2>/dev/null || true
           cp eureka/out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb artifacts/m30lte-rev03.dtb 2>/dev/null || true
           cp eureka-source-commit.txt artifacts/ 2>/dev/null || true
+          cp eureka/out/build.log artifacts/ 2>/dev/null || true
           if [ -f eureka/out/arch/arm64/boot/Image ]; then
             sha256sum eureka/out/arch/arm64/boot/Image > artifacts/SHA256SUMS
             stat -c 'Image_bytes=%s' eureka/out/arch/arm64/boot/Image > artifacts/image-size.txt
