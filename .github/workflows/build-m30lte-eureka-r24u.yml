@@ -146,6 +146,14 @@ jobs:
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r full/exynos7885-a30_defconfig
           # Convert the closest native Exynos7904/A30 baseline into an explicit
           # M30 configuration; Eureka has no native M30 machine selector.
+          # M30 uses the legacy FIMC-IS 6.20/MCD camera stack, not A30's FIMC-IS2/MCD-V2.
+          ./scripts/config --file out/.config --disable CONFIG_VIDEO_EXYNOS_FIMC_IS2
+          ./scripts/config --file out/.config --enable CONFIG_VIDEO_EXYNOS_FIMC_LEGACY
+          ./scripts/config --file out/.config --enable CONFIG_FIMC_IS_V6_20_0_LEGACY
+          ./scripts/config --file out/.config --enable CONFIG_VENDER_MCD_LEGACY
+          ./scripts/config --file out/.config --disable CONFIG_VENDER_MCD_V2
+          ./scripts/config --file out/.config --disable CONFIG_VIDEO_EXYNOS_CAMREA_POSTPROCESS
+          ./scripts/config --file out/.config --disable CONFIG_VIDEO_EXYNOS_CAMREA_POSTPROCESS_GDC
           ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30_OPEN
           ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30s_OPEN
           ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_M20_OPEN
@@ -212,6 +220,15 @@ jobs:
             exit 1
           fi
           grep -qx 'CONFIG_CAMERA_M30=y' out/.config
+          grep -qx 'CONFIG_VIDEO_EXYNOS_FIMC_LEGACY=y' out/.config
+          grep -qx 'CONFIG_FIMC_IS_V6_20_0_LEGACY=y' out/.config
+          grep -qx 'CONFIG_VENDER_MCD_LEGACY=y' out/.config
+          grep -qx 'CONFIG_EXYNOS_FIMC_IS=y' out/.config
+          grep -qx 'CONFIG_MEDIA_EXYNOS=y' out/.config
+          if grep -qx 'CONFIG_VIDEO_EXYNOS_FIMC_IS2=y' out/.config || grep -qx 'CONFIG_VENDER_MCD_V2=y' out/.config; then
+            echo "A30 FIMC-IS2/MCD-V2 camera stack remained enabled for M30" >&2
+            exit 1
+          fi
           if grep -qx 'CONFIG_CAMERA_M20=y' out/.config; then
             echo "M20 camera configuration must not be selected for M30" >&2
             exit 1
