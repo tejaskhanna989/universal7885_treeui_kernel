@@ -137,31 +137,31 @@ jobs:
           # M30 configuration; Eureka has no native M30 machine selector.
           ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30_OPEN
           ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30s_OPEN
-          ./scripts/config --disable CONFIG_MACH_EXYNOS7885_M20_OPEN
-          ./scripts/config --enable CONFIG_MACH_EXYNOS7885_M30_GLOBAL
-          ./scripts/config --disable CONFIG_CAMERA_M20
-          ./scripts/config --enable CONFIG_CAMERA_M30
-          ./scripts/config --disable CONFIG_CAMERA_CIS_2P6_OBJ
-          ./scripts/config --enable CONFIG_CAMERA_CIS_3L6_OBJ
-          ./scripts/config --enable CONFIG_CAMERA_CIS_GC5035_OBJ
-          ./scripts/config --disable CONFIG_CAMERA_ACT_ZC535_OBJ
-          ./scripts/config --enable CONFIG_CAMERA_ACT_DW9808_OBJ
-          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR
-          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_FRONT
-          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR3
-          ./scripts/config --disable CONFIG_TOUCHSCREEN_HIMAX_COMMON
-          ./scripts/config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
-          ./scripts/config --disable CONFIG_SENSORS_TC3XXK_M20
-          ./scripts/config --enable CONFIG_SENSORS_TC3XXK
-          ./scripts/config --enable CONFIG_SENSORS_TC3XXK_M30
-          ./scripts/config --disable CONFIG_SENSORS_GP2AP110S
-          ./scripts/config --enable CONFIG_SENSORS_STK3X3X
-          ./scripts/config --disable CONFIG_MALI_TMIX_R26P0
-          ./scripts/config --enable CONFIG_MALI_TMIX_R19P0
-          ./scripts/config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
-          ./scripts/config --enable CONFIG_MALI_SEC_VK_BOOST
-          ./scripts/config --module CONFIG_MALI_KUTF
-          ./scripts/config --disable CONFIG_EXYNOS_DECON_LCD_EA8076_A30
+          ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_M20_OPEN
+          ./scripts/config --file out/.config --enable CONFIG_MACH_EXYNOS7885_M30_GLOBAL
+          ./scripts/config --file out/.config --disable CONFIG_CAMERA_M20
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_M30
+          ./scripts/config --file out/.config --disable CONFIG_CAMERA_CIS_2P6_OBJ
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_CIS_3L6_OBJ
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_CIS_GC5035_OBJ
+          ./scripts/config --file out/.config --disable CONFIG_CAMERA_ACT_ZC535_OBJ
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_ACT_DW9808_OBJ
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_EEPROM_SUPPORT_FRONT
+          ./scripts/config --file out/.config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR3
+          ./scripts/config --file out/.config --disable CONFIG_TOUCHSCREEN_HIMAX_COMMON
+          ./scripts/config --file out/.config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
+          ./scripts/config --file out/.config --disable CONFIG_SENSORS_TC3XXK_M20
+          ./scripts/config --file out/.config --enable CONFIG_SENSORS_TC3XXK
+          ./scripts/config --file out/.config --enable CONFIG_SENSORS_TC3XXK_M30
+          ./scripts/config --file out/.config --disable CONFIG_SENSORS_GP2AP110S
+          ./scripts/config --file out/.config --enable CONFIG_SENSORS_STK3X3X
+          ./scripts/config --file out/.config --disable CONFIG_MALI_TMIX_R26P0
+          ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX_R19P0
+          ./scripts/config --file out/.config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
+          ./scripts/config --file out/.config --enable CONFIG_MALI_SEC_VK_BOOST
+          ./scripts/config --file out/.config --module CONFIG_MALI_KUTF
+          ./scripts/config --file out/.config --disable CONFIG_EXYNOS_DECON_LCD_EA8076_A30
           # M30 stock uses the EA8076 panel, not the donor M20 HX83112A panel.
           ./scripts/config --file out/.config --disable CONFIG_EXYNOS_DECON_LCD_HX83112A_M20
           ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DECON_LCD_EA8076_M30
