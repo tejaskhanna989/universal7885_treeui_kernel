@@ -1,0 +1,101 @@
+name: Audit stock M30 BOOT image
+
+on:
+  push:
+    branches:
+      - audit-stock-m30-boot-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-stock-boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download exact public release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          curl --fail --location --retry 3 \
+            -H 'Accept: application/octet-stream' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            'https://api.github.com/repos/tejaskhanna989/universal7885_treeui_kernel/releases/assets/989556261' \
+            -o audit/boot_SM-M305F_M305FDDU8CVK1.img
+          echo '8b8b8454c134072292000a95cec3b0641f830cd66dc951dbeb2229263b3e4e3c  audit/boot_SM-M305F_M305FDDU8CVK1.img' | sha256sum -c -
+          stat -c 'asset_bytes=%s' audit/boot_SM-M305F_M305FDDU8CVK1.img
+          file audit/boot_SM-M305F_M305FDDU8CVK1.img
+          xxd -l 256 audit/boot_SM-M305F_M305FDDU8CVK1.img > audit/header-hex.txt
+
+      - name: Parse boot header and ramdisk handoff without modifying the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee audit/boot-image-report.txt
+          import hashlib, os, struct
+          from pathlib import Path
+
+          p = Path("audit/boot_SM-M305F_M305FDDU8CVK1.img")
+          b = p.read_bytes()
+          print(f"file_size={len(b)}")
+          print(f"sha256={hashlib.sha256(b).hexdigest()}")
+          print(f"magic_0_8={b[:8]!r}")
+          if b[:8] != b"ANDROID!":
+              print("ANDROID_BOOT_MAGIC=absent")
+              print("No Android legacy header offsets will be assumed.")
+          else:
+              names = ("kernel_size","kernel_addr","ramdisk_size","ramdisk_addr",
+                       "second_size","second_addr","tags_addr","page_size",
+                       "header_version","os_version")
+              vals = struct.unpack_from("<10I", b, 8)
+              for k,v in zip(names, vals):
+                  print(f"{k}=0x{v:08x} ({v})")
+              ks,ka,rs,ra,ss,sa,ta,pg,hv,ov = vals
+              if pg < 512 or pg > 65536 or pg & (pg-1):
+                  print("page_size_validation=invalid; refusing component offset calculation")
+              else:
+                  ko = pg
+                  ro = ko + ((ks + pg - 1)//pg)*pg
+                  so = ro + ((rs + pg - 1)//pg)*pg
+                  print(f"kernel_offset=0x{ko:x}")
+                  print(f"ramdisk_offset=0x{ro:x}")
+                  print(f"second_offset=0x{so:x}")
+                  print(f"ramdisk_end=0x{ro+rs:x}")
+                  if ro+rs <= len(b):
+                      ram = b[ro:ro+rs]
+                      Path("audit/ramdisk.bin").write_bytes(ram)
+                      print(f"ramdisk_prefix={ram[:32].hex()}")
+                      signatures = {
+                        "gzip": b"\\x1f\\x8b", "lz4_legacy": b"\\x02\\x21\\x4c\\x18",
+                        "lz4_frame": b"\\x04\\x22\\x4d\\x18", "xz": b"\\xfd7zXZ\\x00",
+                        "zstd": b"\\x28\\xb5\\x2f\\xfd", "cpio_newc": b"070701",
+                        "cpio_crc": b"070702"
+                      }
+                      for label,sig in signatures.items():
+                          if ram.startswith(sig):
+                              print(f"ramdisk_format={label}")
+                      print(f"ramdisk_size_matches_file={ro+rs <= len(b)}")
+                  else:
+                      print("ramdisk_bounds=outside_file; refusing extraction")
+          # Scan for FDT magic and common compressed payload signatures; report offsets only.
+          markers = { "fdt_be": b"\\xd0\\x0d\\xfe\\xed", "gzip": b"\\x1f\\x8b",
+                      "lz4_legacy": b"\\x02\\x21\\x4c\\x18", "lz4_frame": b"\\x04\\x22\\x4d\\x18",
+                      "dtb_android": b"\\xd7\\xb7\\xab\\x1e" }
+          for label, sig in markers.items():
+              hits=[]; start=0
+              while len(hits)<32:
+                  i=b.find(sig,start)
+                  if i<0: break
+                  hits.append(i); start=i+1
+              print(f"{label}_offsets=" + ",".join(hex(x) for x in hits))
+          PY
+          echo "Inspection only: no image repacking, flashing, or device access."
+
+      - name: Upload read-only inspection evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-m30-boot-image-audit
+          path: audit/
+          if-no-files-found: error
