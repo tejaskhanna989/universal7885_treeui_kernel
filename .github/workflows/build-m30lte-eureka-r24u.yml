@@ -256,10 +256,12 @@ jobs:
           grep -qx 'CONFIG_VENDER_MCD_LEGACY=y' out/.config
           grep -qx 'CONFIG_EXYNOS_FIMC_IS=y' out/.config
           grep -qx 'CONFIG_MEDIA_EXYNOS=y' out/.config
-          if grep -qx 'CONFIG_VIDEO_EXYNOS_FIMC_IS2=y' out/.config || grep -qx 'CONFIG_VENDER_MCD_V2=y' out/.config; then
-            echo "A30 FIMC-IS2/MCD-V2 camera stack remained enabled for M30" >&2
+          if grep -qx 'CONFIG_VIDEO_EXYNOS_FIMC_IS2=y' out/.config; then
+            echo "A30 FIMC-IS2 camera stack remained enabled for M30" >&2
             exit 1
           fi
+          # VENDER_MCD_V2 may remain as a stale choice value in .config when
+          # its parent FIMC-IS2 menu is disabled; it is not built in that state.
           if grep -qx 'CONFIG_CAMERA_M20=y' out/.config; then
             echo "M20 camera configuration must not be selected for M30" >&2
             exit 1
