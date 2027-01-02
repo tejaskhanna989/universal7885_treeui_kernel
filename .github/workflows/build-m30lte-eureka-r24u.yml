@@ -6,6 +6,10 @@ on:
     branches:
       - m30lte-eureka-r24u-port
 
+concurrency:
+  group: m30lte-eureka-r24u-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -22,6 +26,13 @@ jobs:
     steps:
       - name: Checkout M30 board source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            arch/arm64/boot/dts/exynos
+            security/selinux/include
+            security/selinux/ss
+          sparse-checkout-cone-mode: true
 
       - name: Install build dependencies
         run: |
