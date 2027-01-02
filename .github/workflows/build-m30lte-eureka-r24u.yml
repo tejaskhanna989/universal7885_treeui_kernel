@@ -73,6 +73,12 @@ jobs:
               cp -n "$f" "$DST/"
             done
           done
+          # Eureka already contains an M20 modem overlay at this path. Replace it
+          # with the M30 board file; cp -n silently kept the M20 105 MiB layout.
+          cp -f "$SRC/modem-s327ap-sipc-pdata.dtsi" "$DST/modem-s327ap-sipc-pdata.dtsi"
+          grep -q 'mif,num_iodevs = <23>' "$DST/modem-s327ap-sipc-pdata.dtsi"
+          grep -q 'shmem,cp_size = <0x7900000>' "$DST/modem-s327ap-sipc-pdata.dtsi"
+          grep -q 'shmem,ipc_offset = <0x8000000>' "$DST/modem-s327ap-sipc-pdata.dtsi"
           test -f "$DST/exynos7904-m30lte_swa_open_04.dts"
           python3 - <<'PY'
           from pathlib import Path
@@ -103,6 +109,15 @@ jobs:
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           export CLANG_TRIPLE=aarch64-linux-gnu-
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r full/exynos7885-m20_defconfig
+          # M30 stock uses the EA8076 panel, not the donor M20 HX83112A panel.
+          ./scripts/config --file out/.config --disable CONFIG_EXYNOS_DECON_LCD_HX83112A_M20
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DECON_LCD_EA8076_M30
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DECON_MDNIE
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DECON_MDNIE_LITE
+          ./scripts/config --file out/.config --enable CONFIG_DISPLAY_USE_INFO
+          ./scripts/config --file out/.config --enable CONFIG_FB_WINDOW_UPDATE
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DOZE
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_SUPPORT_DOZE
           ./scripts/config --file out/.config --enable CONFIG_SOC_EXYNOS7885
           ./scripts/config --file out/.config --enable CONFIG_SOC_EXYNOS7884
           ./scripts/config --file out/.config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
@@ -119,6 +134,17 @@ jobs:
           ./scripts/config --file out/.config --disable CONFIG_KSU_TRACEPOINT_HOOK
           ./scripts/config --file out/.config --enable CONFIG_KSU_SUSFS
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
+          grep -qx 'CONFIG_EXYNOS_DECON_LCD_EA8076_M30=y' out/.config
+          if grep -qx 'CONFIG_EXYNOS_DECON_LCD_HX83112A_M20=y' out/.config; then
+            echo "M20 HX83112A panel must not be selected for M30" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_EXYNOS_DECON_MDNIE=y' out/.config
+          grep -qx 'CONFIG_EXYNOS_DECON_MDNIE_LITE=y' out/.config
+          grep -qx 'CONFIG_DISPLAY_USE_INFO=y' out/.config
+          grep -qx 'CONFIG_FB_WINDOW_UPDATE=y' out/.config
+          grep -qx 'CONFIG_EXYNOS_DOZE=y' out/.config
+          grep -qx 'CONFIG_EXYNOS_SUPPORT_DOZE=y' out/.config
           grep -qx 'CONFIG_KSU_SUSFS=y' out/.config
           if grep -qx 'CONFIG_KSU_TRACEPOINT_HOOK=y' out/.config; then
             echo "Unsupported KernelSU tracepoint hook remained selected" >&2
@@ -221,6 +247,26 @@ jobs:
           test -s out/arch/arm64/boot/Image
           DTB=out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
           test -s "$DTB"
+          COMPAT="$(fdtget -t s "$DTB" / compatible)"
+          echo "M30 root compatible: $COMPAT"
+          case " $COMPAT " in
+            *" samsung, M30 SWA OPEN rev03 "*) ;;
+            *) echo "Stock M30 rev03 identity is required for hardware rev 4+" >&2; exit 1 ;;
+          esac
+          MODEM_IF="$(fdtget -t x "$DTB" /reserved-memory/modem_if reg)"
+          CP_LOG="$(fdtget -t x "$DTB" /reserved-memory/cp_ram_logging reg)"
+          SHMEM_CP="$(fdtget -t x "$DTB" /shmem@F6E00000 shmem,cp_size)"
+          SHMEM_IPC="$(fdtget -t x "$DTB" /shmem@F6E00000 shmem,ipc_offset)"
+          echo "Stock M30 modem_if reg: $MODEM_IF"
+          echo "Stock M30 cp_ram_logging reg: $CP_LOG"
+          echo "Stock M30 shmem cp_size: $SHMEM_CP"
+          echo "Stock M30 shmem ipc_offset: $SHMEM_IPC"
+          test "$MODEM_IF" = "0 f5400000 8800000"
+          test "$CP_LOG" = "0 fdc00000 2000000"
+          test "$SHMEM_CP" = "7900000"
+          test "$SHMEM_IPC" = "8000000"
+          test -s out/drivers/video/fbdev/exynos/dpu_7885/panels/ea8076_m30_lcd_ctrl.o
+          test ! -e out/drivers/video/fbdev/exynos/dpu_7885/panels/hx83112a_m20_lcd_ctrl.o
           strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.4.302'
           grep -qx 'CONFIG_SECURITY_SELINUX=y' out/.config
           grep -qx 'CONFIG_BPF=y' out/.config
