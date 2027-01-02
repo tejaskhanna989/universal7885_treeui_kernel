@@ -430,7 +430,7 @@ jobs:
               raise SystemExit("sec_cmd_store command declaration not found")
           end = pos + len(needle)
           if "struct sec_cmd *sec_cmd_ptr" not in s[end:end + 160]:
-              s = s[:end] + "\\n    struct sec_cmd *sec_cmd_ptr = NULL;" + s[end:]
+              s = s[:end] + chr(10) + "    struct sec_cmd *sec_cmd_ptr = NULL;" + s[end:]
               p.write_text(s)
           assert "struct sec_cmd *sec_cmd_ptr = NULL;" in p.read_text()[start:]
           print("Restored sec_cmd_ptr declaration required by M30 SEC_DEBUG_TSP_LOG.")
