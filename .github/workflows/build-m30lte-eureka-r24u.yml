@@ -151,6 +151,37 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_VIDEO_EXYNOS_FIMC_LEGACY
           ./scripts/config --file out/.config --enable CONFIG_FIMC_IS_V6_20_0_LEGACY
           ./scripts/config --file out/.config --enable CONFIG_VENDER_MCD_LEGACY
+          # Native M30 security, TEE, display-event and diagnostic dependencies.
+          ./scripts/config --file out/.config --enable CONFIG_SEC_EXT
+          ./scripts/config --file out/.config --enable CONFIG_SEC_REBOOT
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_RESET_REASON
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_EXTRA_INFO
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_HW_PARAM
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_AUTO_SUMMARY
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_LAST_KMSG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_INIT_LOG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_LIMIT_BACKTRACE
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_AVOID_UNNECESSARY_TRAP
+          ./scripts/config --file out/.config --enable CONFIG_SEC_UPLOAD
+          ./scripts/config --file out/.config --enable CONFIG_SEC_FD_DETECT
+          ./scripts/config --file out/.config --enable CONFIG_SEC_EVENT_LOG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_BOOTSTAT
+          ./scripts/config --file out/.config --enable CONFIG_SEC_AVC_LOG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG_TSP_LOG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_PM
+          ./scripts/config --file out/.config --enable CONFIG_SEC_PM_DEBUG
+          ./scripts/config --file out/.config --enable CONFIG_SEC_DUMP_SUMMARY
+          ./scripts/config --file out/.config --enable CONFIG_SEC_STI
+          ./scripts/config --file out/.config --enable CONFIG_SEC_ABC
+          ./scripts/config --file out/.config --disable CONFIG_SEC_DEBUG_SUPPORT_FORCE_UPLOAD
+          ./scripts/config --file out/.config --enable CONFIG_EXYNOS_SNAPSHOT
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTONIC_TEE
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTONIC_TEE_LPAE
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTONIC_TRUSTED_UI
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTONIC_TRUSTED_UI_FB_BLANK
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTED_UI_TOUCH_ENABLE
+          ./scripts/config --file out/.config --enable CONFIG_DECON_EVENT_LOG
           ./scripts/config --file out/.config --disable CONFIG_VENDER_MCD_V2
           ./scripts/config --file out/.config --disable CONFIG_VIDEO_EXYNOS_CAMREA_POSTPROCESS
           ./scripts/config --file out/.config --disable CONFIG_VIDEO_EXYNOS_CAMREA_POSTPROCESS_GDC
@@ -251,6 +282,20 @@ jobs:
           fi
           grep -qx 'CONFIG_SEC_VIB=y' out/.config
           grep -qx 'CONFIG_TRUSTED_UI_TOUCH_ENABLE=y' out/.config
+          grep -qx 'CONFIG_SEC_EXT=y' out/.config
+          grep -qx 'CONFIG_SEC_REBOOT=y' out/.config
+          grep -qx 'CONFIG_SEC_DEBUG=y' out/.config
+          grep -qx 'CONFIG_SEC_DEBUG_RESET_REASON=y' out/.config
+          grep -qx 'CONFIG_SEC_EVENT_LOG=y' out/.config
+          grep -qx 'CONFIG_SEC_BOOTSTAT=y' out/.config
+          grep -qx 'CONFIG_SEC_AVC_LOG=y' out/.config
+          grep -qx 'CONFIG_SEC_PM_DEBUG=y' out/.config
+          grep -qx 'CONFIG_SEC_STI=y' out/.config
+          grep -qx 'CONFIG_SEC_ABC=y' out/.config
+          grep -qx 'CONFIG_TRUSTONIC_TEE=y' out/.config
+          grep -qx 'CONFIG_TRUSTONIC_TRUSTED_UI=y' out/.config
+          grep -qx 'CONFIG_TRUSTONIC_TRUSTED_UI_FB_BLANK=y' out/.config
+          grep -qx 'CONFIG_DECON_EVENT_LOG=y' out/.config
           grep -qx 'CONFIG_MALI_TMIX_R19P0=y' out/.config
           if grep -qx 'CONFIG_MALI_TMIX_R26P0=y' out/.config; then
             echo "M30 must not use the A30 R26P0 Mali selection" >&2
