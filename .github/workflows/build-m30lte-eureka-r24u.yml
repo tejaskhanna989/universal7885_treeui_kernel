@@ -96,6 +96,10 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
           ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDER_IPC
           ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDERFS
+          # Eureka's SLUB implementation exports the /proc/slabinfo ABI only
+          # with CONFIG_SLUB_DEBUG; slab_common.c wires these symbols
+          # unconditionally, so omitting this option leaves vmlinux unresolved.
+          ./scripts/config --file out/.config --enable CONFIG_SLUB_DEBUG
           # Eureka's own A30s defconfig at the exact fetched source revision
           # selects the SuSFS inline hook for this non-GKI 4.4 kernel. The
           # inherited M20 defconfig otherwise selects tracepoint hooks, which
