@@ -255,7 +255,18 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_KSU_SUSFS
           # ReSukiSU's static export checker requires all kallsyms or a selinuxfs write_op export.
           ./scripts/config --file out/.config --enable CONFIG_KALLSYMS_ALL
+          # Stock M30 BOOT carries an uncompressed ARM64 Image. The first
+          # Eureka build exceeds the BOOT partition once the stock ramdisk,
+          # DTBH and Samsung trailer are included. Use the kernel's supported
+          # size-optimization choice; preserve KALLSYMS_ALL for KernelSU.
+          ./scripts/config --file out/.config --disable CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE_O3_OFAST_SUB_OPTIONS
+          ./scripts/config --file out/.config --enable CONFIG_CC_OPTIMIZE_FOR_SIZE
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
+          grep -qx 'CONFIG_CC_OPTIMIZE_FOR_SIZE=y' out/.config
+          if grep -qx 'CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE_O3_OFAST_SUB_OPTIONS=y' out/.config; then
+            echo "O3/OFAST optimization remained enabled instead of size optimization" >&2
+            exit 1
+          fi
           grep -qx 'CONFIG_MACH_EXYNOS7885_M30_GLOBAL=y' out/.config
           if grep -qx 'CONFIG_MACH_EXYNOS7885_M20_OPEN=y' out/.config || grep -qx 'CONFIG_MACH_EXYNOS7885_A30_OPEN=y' out/.config; then
             echo "A-series/M20 machine selector remained enabled in the M30 build" >&2
@@ -456,6 +467,15 @@ jobs:
             OBJDUMP=llvm-objdump STRIP=llvm-strip V=1 \
             Image dtbs 2>&1 | tee out/build.log
           test -s out/arch/arm64/boot/Image
+          IMAGE_BYTES="$(stat -c '%s' out/arch/arm64/boot/Image)"
+          echo "Uncompressed ARM64 Image bytes: $IMAGE_BYTES"
+          # Exact stock M30 layout: 2 KiB header page, 881182-byte stock
+          # ramdisk (page-aligned), 0xA0000-byte DTBH, and 544-byte trailer.
+          # This is the largest raw Image that fits in the 32 MiB BOOT p12.
+          if [ "$IMAGE_BYTES" -gt 32012288 ]; then
+            echo "Raw Image exceeds the M30 BOOT payload budget (32012288 bytes)" >&2
+            exit 1
+          fi
           for rev in 00 01 03 04; do
             DTB="out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_$rev.dtb"
             test -s "$DTB"
