@@ -96,7 +96,18 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
           ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDER_IPC
           ./scripts/config --file out/.config --enable CONFIG_ANDROID_BINDERFS
+          # Eureka's own A30s defconfig at the exact fetched source revision
+          # selects the SuSFS inline hook for this non-GKI 4.4 kernel. The
+          # inherited M20 defconfig otherwise selects tracepoint hooks, which
+          # KernelSU explicitly rejects on non-GKI kernels.
+          ./scripts/config --file out/.config --disable CONFIG_KSU_TRACEPOINT_HOOK
+          ./scripts/config --file out/.config --enable CONFIG_KSU_SUSFS
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
+          grep -qx 'CONFIG_KSU_SUSFS=y' out/.config
+          if grep -qx 'CONFIG_KSU_TRACEPOINT_HOOK=y' out/.config; then
+            echo "Unsupported KernelSU tracepoint hook remained selected" >&2
+            exit 1
+          fi
           grep -qx 'CONFIG_TOUCHSCREEN_MELFAS_MSS100=y' out/.config
           grep -qx 'CONFIG_ANDROID_BINDERFS=y' out/.config
           grep -qx 'CONFIG_ANDROID_BINDER_IPC=y' out/.config
