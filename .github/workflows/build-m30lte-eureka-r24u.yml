@@ -76,7 +76,7 @@ jobs:
           test -f "$DST/exynos7904-m30lte_swa_open_04.dts"
           grep -q 'exynos7904-m30lte_swa_open_04.dtb' \
             eureka/arch/arm64/boot/dts/Makefile || \
-            printf '\ndtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb\n' \
+            printf '\\ndtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb\\n' \
               >> eureka/arch/arm64/boot/dts/Makefile
           echo "M30 board DTS files:"
           find "$DST" -maxdepth 1 -type f -name '*m30*' -printf '%f\n' | sort
