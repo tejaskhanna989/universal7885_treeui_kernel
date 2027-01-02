@@ -152,6 +152,11 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_FIMC_IS_V6_20_0_LEGACY
           ./scripts/config --file out/.config --enable CONFIG_VENDER_MCD_LEGACY
           # Native M30 security, TEE, display-event and diagnostic dependencies.
+          ./scripts/config --file out/.config --enable CONFIG_AUDIT
+          ./scripts/config --file out/.config --enable CONFIG_AUDITSYSCALL
+          ./scripts/config --file out/.config --enable CONFIG_AUDIT_WATCH
+          ./scripts/config --file out/.config --enable CONFIG_AUDIT_TREE
+          ./scripts/config --file out/.config --enable CONFIG_DEBUG_INFO
           ./scripts/config --file out/.config --enable CONFIG_SEC_EXT
           ./scripts/config --file out/.config --enable CONFIG_SEC_REBOOT
           ./scripts/config --file out/.config --enable CONFIG_SEC_DEBUG
@@ -291,6 +296,11 @@ jobs:
           grep -qx 'CONFIG_SEC_EVENT_LOG=y' out/.config
           grep -qx 'CONFIG_SEC_BOOTSTAT=y' out/.config
           grep -qx 'CONFIG_SEC_AVC_LOG=y' out/.config
+          grep -qx 'CONFIG_AUDIT=y' out/.config
+          grep -qx 'CONFIG_AUDITSYSCALL=y' out/.config
+          grep -qx 'CONFIG_AUDIT_WATCH=y' out/.config
+          grep -qx 'CONFIG_AUDIT_TREE=y' out/.config
+          grep -qx 'CONFIG_DEBUG_INFO=y' out/.config
           grep -qx 'CONFIG_SEC_PM_DEBUG=y' out/.config
           grep -qx 'CONFIG_SEC_STI=y' out/.config
           grep -qx 'CONFIG_SEC_ABC=y' out/.config
