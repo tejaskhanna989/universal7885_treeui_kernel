@@ -332,10 +332,16 @@ jobs:
             DTB="out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_$rev.dtb"
             test -s "$DTB"
             COMPAT="$(fdtget -t s "$DTB" / compatible)"
-            echo "M30 rev$rev root compatible: $COMPAT"
+            case "$rev" in
+              00) EXPECTED="samsung, M30 SWA OPEN rev00" ;;
+              01) EXPECTED="samsung, M30 SWA OPEN rev01" ;;
+              03) EXPECTED="samsung, M30 SWA OPEN rev02" ;;
+              04) EXPECTED="samsung, M30 SWA OPEN rev03" ;;
+            esac
+            echo "M30 DTB $rev compatible: $COMPAT (expected $EXPECTED)"
             case " $COMPAT " in
-              *" samsung, M30 SWA OPEN rev03 "*) ;;
-              *) echo "Unexpected M30 root identity in rev$rev DTB" >&2; exit 1 ;;
+              *" $EXPECTED "*) ;;
+              *) echo "Unexpected M30 root identity in DTB $rev" >&2; exit 1 ;;
             esac
           done
           DTB=out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
