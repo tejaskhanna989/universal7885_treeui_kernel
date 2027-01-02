@@ -157,13 +157,13 @@ jobs:
           ./scripts/config --file out/.config --disable CONFIG_SENSORS_GP2AP110S
           ./scripts/config --file out/.config --enable CONFIG_SENSORS_STK3X3X
           ./scripts/config --file out/.config --enable CONFIG_SENSORS_ET5XX
-          ./scripts/config --disable CONFIG_SENSORS_GW32X
-          ./scripts/config --disable CONFIG_SENSORS_TCS3701
-          ./scripts/config --disable CONFIG_SENSORS_LSM6DSL_SUPPORT_VDIS
-          ./scripts/config --enable CONFIG_SEC_VIB
-          ./scripts/config --enable CONFIG_TRUSTED_UI_TOUCH_ENABLE
-          ./scripts/config --enable CONFIG_DECON_HIBER
-          ./scripts/config --disable CONFIG_MALI_DMA_FENCE
+          ./scripts/config --file out/.config --disable CONFIG_SENSORS_GW32X
+          ./scripts/config --file out/.config --disable CONFIG_SENSORS_TCS3701
+          ./scripts/config --file out/.config --disable CONFIG_SENSORS_LSM6DSL_SUPPORT_VDIS
+          ./scripts/config --file out/.config --enable CONFIG_SEC_VIB
+          ./scripts/config --file out/.config --enable CONFIG_TRUSTED_UI_TOUCH_ENABLE
+          ./scripts/config --file out/.config --enable CONFIG_DECON_HIBER
+          ./scripts/config --file out/.config --disable CONFIG_MALI_DMA_FENCE
           ./scripts/config --file out/.config --disable CONFIG_MALI_TMIX_R26P0
           ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX_R19P0
           ./scripts/config --file out/.config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
