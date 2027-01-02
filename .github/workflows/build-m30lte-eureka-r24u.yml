@@ -156,6 +156,14 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_SENSORS_TC3XXK_M30
           ./scripts/config --file out/.config --disable CONFIG_SENSORS_GP2AP110S
           ./scripts/config --file out/.config --enable CONFIG_SENSORS_STK3X3X
+          ./scripts/config --file out/.config --enable CONFIG_SENSORS_ET5XX
+          ./scripts/config --disable CONFIG_SENSORS_GW32X
+          ./scripts/config --disable CONFIG_SENSORS_TCS3701
+          ./scripts/config --disable CONFIG_SENSORS_LSM6DSL_SUPPORT_VDIS
+          ./scripts/config --enable CONFIG_SEC_VIB
+          ./scripts/config --enable CONFIG_TRUSTED_UI_TOUCH_ENABLE
+          ./scripts/config --enable CONFIG_DECON_HIBER
+          ./scripts/config --disable CONFIG_MALI_DMA_FENCE
           ./scripts/config --file out/.config --disable CONFIG_MALI_TMIX_R26P0
           ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX_R19P0
           ./scripts/config --file out/.config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
@@ -208,6 +216,13 @@ jobs:
             exit 1
           fi
           grep -qx 'CONFIG_SENSORS_STK3X3X=y' out/.config
+          grep -qx 'CONFIG_SENSORS_ET5XX=y' out/.config
+          if grep -qx 'CONFIG_SENSORS_GW32X=y' out/.config || grep -qx 'CONFIG_SENSORS_TCS3701=y' out/.config; then
+            echo "A30-specific sensors remained enabled in the M30 configuration" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_SEC_VIB=y' out/.config
+          grep -qx 'CONFIG_TRUSTED_UI_TOUCH_ENABLE=y' out/.config
           grep -qx 'CONFIG_MALI_TMIX_R19P0=y' out/.config
           if grep -qx 'CONFIG_MALI_TMIX_R26P0=y' out/.config; then
             echo "M30 must not use the A30 R26P0 Mali selection" >&2
