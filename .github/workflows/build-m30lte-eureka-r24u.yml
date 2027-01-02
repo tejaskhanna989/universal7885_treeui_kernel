@@ -156,6 +156,7 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_AUDITSYSCALL
           ./scripts/config --file out/.config --enable CONFIG_AUDIT_WATCH
           ./scripts/config --file out/.config --enable CONFIG_AUDIT_TREE
+          ./scripts/config --file out/.config --enable CONFIG_DEBUG_KERNEL
           ./scripts/config --file out/.config --enable CONFIG_DEBUG_INFO
           ./scripts/config --file out/.config --enable CONFIG_SEC_EXT
           ./scripts/config --file out/.config --enable CONFIG_SEC_REBOOT
@@ -300,6 +301,7 @@ jobs:
           grep -qx 'CONFIG_AUDITSYSCALL=y' out/.config
           grep -qx 'CONFIG_AUDIT_WATCH=y' out/.config
           grep -qx 'CONFIG_AUDIT_TREE=y' out/.config
+          grep -qx 'CONFIG_DEBUG_KERNEL=y' out/.config
           grep -qx 'CONFIG_DEBUG_INFO=y' out/.config
           grep -qx 'CONFIG_SEC_PM_DEBUG=y' out/.config
           grep -qx 'CONFIG_SEC_STI=y' out/.config
