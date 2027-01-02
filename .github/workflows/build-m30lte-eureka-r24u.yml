@@ -86,11 +86,11 @@ jobs:
           ks = k.read_text()
           kmarker = "config MACH_EXYNOS7885_JACKPOTLTE_GLOBAL"
           kblock = """config MACH_EXYNOS7885_M30_GLOBAL
-    bool "Build DTB image for SM-M305"
-    depends on SOC_EXYNOS7885
-    default n
-    help
-      Enable native device-tree targets for Samsung Galaxy M30 (SM-M305F).
+                    bool "Build DTB image for SM-M305"
+                    depends on SOC_EXYNOS7885
+                    default n
+                    help
+                      Enable native device-tree targets for Samsung Galaxy M30 (SM-M305F).
 
           """
           if "config MACH_EXYNOS7885_M30_GLOBAL" not in ks:
@@ -104,10 +104,10 @@ jobs:
           ds = p.read_text()
           dmarker = "dtbo-$(CONFIG_MACH_EXYNOS7885_JACKPOTLTE_GLOBAL) :="
           dblock = """dtb-$(CONFIG_MACH_EXYNOS7885_M30_GLOBAL) := \\
-    exynos/dtb/exynos7904-m30lte_swa_open_00.dtb \\
-    exynos/dtb/exynos7904-m30lte_swa_open_01.dtb \\
-    exynos/dtb/exynos7904-m30lte_swa_open_03.dtb \\
-    exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+                    exynos/dtb/exynos7904-m30lte_swa_open_00.dtb \\
+                    exynos/dtb/exynos7904-m30lte_swa_open_01.dtb \\
+                    exynos/dtb/exynos7904-m30lte_swa_open_03.dtb \\
+                    exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
 
           """
           if "dtb-$(CONFIG_MACH_EXYNOS7885_M30_GLOBAL)" not in ds:
