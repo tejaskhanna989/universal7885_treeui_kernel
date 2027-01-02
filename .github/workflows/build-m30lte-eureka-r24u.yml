@@ -253,6 +253,8 @@ jobs:
           # KernelSU explicitly rejects on non-GKI kernels.
           ./scripts/config --file out/.config --disable CONFIG_KSU_TRACEPOINT_HOOK
           ./scripts/config --file out/.config --enable CONFIG_KSU_SUSFS
+          # ReSukiSU's static export checker requires all kallsyms or a selinuxfs write_op export.
+          ./scripts/config --file out/.config --enable CONFIG_KALLSYMS_ALL
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
           grep -qx 'CONFIG_MACH_EXYNOS7885_M30_GLOBAL=y' out/.config
           if grep -qx 'CONFIG_MACH_EXYNOS7885_M20_OPEN=y' out/.config || grep -qx 'CONFIG_MACH_EXYNOS7885_A30_OPEN=y' out/.config; then
@@ -332,6 +334,7 @@ jobs:
           grep -qx 'CONFIG_EXYNOS_DOZE=y' out/.config
           grep -qx 'CONFIG_EXYNOS_SUPPORT_DOZE=y' out/.config
           grep -qx 'CONFIG_KSU_SUSFS=y' out/.config
+          grep -qx 'CONFIG_KALLSYMS_ALL=y' out/.config
           if grep -qx 'CONFIG_KSU_TRACEPOINT_HOOK=y' out/.config; then
             echo "Unsupported KernelSU tracepoint hook remained selected" >&2
             exit 1
