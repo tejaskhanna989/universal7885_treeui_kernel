@@ -219,8 +219,24 @@ jobs:
             OBJDUMP=llvm-objdump STRIP=llvm-strip V=1 \
             Image dtbs 2>&1 | tee out/build.log
           test -s out/arch/arm64/boot/Image
-          test -s out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+          DTB=out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+          test -s "$DTB"
           strings out/arch/arm64/boot/Image | grep -m1 'Linux version 4.4.302'
+          grep -qx 'CONFIG_SECURITY_SELINUX=y' out/.config
+          grep -qx 'CONFIG_BPF=y' out/.config
+          grep -qx 'CONFIG_BPF_SYSCALL=y' out/.config
+          BOOTARGS="$(fdtget -t s "$DTB" /chosen bootargs)"
+          echo "M30 chosen bootargs: $BOOTARGS"
+          case " $BOOTARGS " in
+            *" androidboot.selinux=enforcing "*) ;;
+            *) echo "DTB must explicitly request SELinux enforcing" >&2; exit 1 ;;
+          esac
+          case " $BOOTARGS " in
+            *" androidboot.selinux=permissive "*) echo "Permissive SELinux bootarg is forbidden" >&2; exit 1 ;;
+          esac
+          echo "M30 initrd handoff properties (retained pending stock boot.img comparison):"
+          fdtget -t x "$DTB" /chosen linux,initrd-start
+          fdtget -t x "$DTB" /chosen linux,initrd-end
 
       - name: Collect build evidence
         if: always()
