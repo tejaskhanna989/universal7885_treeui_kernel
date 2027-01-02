@@ -220,8 +220,11 @@ jobs:
           ./scripts/config --file out/.config --enable CONFIG_TRUSTED_UI_TOUCH_ENABLE
           ./scripts/config --file out/.config --enable CONFIG_DECON_HIBER
           ./scripts/config --file out/.config --disable CONFIG_MALI_DMA_FENCE
-          ./scripts/config --file out/.config --disable CONFIG_MALI_TMIX_R26P0
-          ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX_R19P0
+          # R24U contains the Mali Bifrost R26P0 driver, not the stock R19P0
+          # driver from the older M30 kernel. Keep the available R26P0 path.
+          ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX
+          ./scripts/config --file out/.config --enable CONFIG_MALI_MIDGARD
+          ./scripts/config --file out/.config --enable CONFIG_MALI_TMIX_R26P0
           ./scripts/config --file out/.config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
           ./scripts/config --file out/.config --enable CONFIG_MALI_SEC_VK_BOOST
           ./scripts/config --file out/.config --module CONFIG_MALI_KUTF
@@ -310,11 +313,9 @@ jobs:
           grep -qx 'CONFIG_TRUSTONIC_TRUSTED_UI=y' out/.config
           grep -qx 'CONFIG_TRUSTONIC_TRUSTED_UI_FB_BLANK=y' out/.config
           grep -qx 'CONFIG_DECON_EVENT_LOG=y' out/.config
-          grep -qx 'CONFIG_MALI_TMIX_R19P0=y' out/.config
-          if grep -qx 'CONFIG_MALI_TMIX_R26P0=y' out/.config; then
-            echo "M30 must not use the A30 R26P0 Mali selection" >&2
-            exit 1
-          fi
+          grep -qx 'CONFIG_MALI_TMIX=y' out/.config
+          grep -qx 'CONFIG_MALI_MIDGARD=y' out/.config
+          grep -qx 'CONFIG_MALI_TMIX_R26P0=y' out/.config
           grep -qx 'CONFIG_EXYNOS_DECON_LCD_EA8076_M30=y' out/.config
           if grep -qx 'CONFIG_EXYNOS_DECON_LCD_HX83112A_M20=y' out/.config; then
             echo "M20 HX83112A panel must not be selected for M30" >&2
