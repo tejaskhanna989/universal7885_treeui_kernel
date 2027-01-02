@@ -74,10 +74,22 @@ jobs:
             done
           done
           test -f "$DST/exynos7904-m30lte_swa_open_04.dts"
-          grep -q 'exynos7904-m30lte_swa_open_04.dtb' \
-            eureka/arch/arm64/boot/dts/Makefile || \
-            printf '\\ndtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb\\n' \
-              >> eureka/arch/arm64/boot/dts/Makefile
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("eureka/arch/arm64/boot/dts/Makefile")
+          s = p.read_text()
+          entry = "dtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb"
+          if entry not in s:
+              marker = "always"
+              i = s.find(marker)
+              if i < 0:
+                  raise SystemExit(f"Could not find Kbuild always assignment in {p}")
+              s = s[:i] + entry + "\\n" + s[i:]
+              p.write_text(s)
+          assert entry in p.read_text()
+          print(f"Registered M30 rev04 DTB before always := in {p}")
+          PY
+          grep -nE 'exynos7904-m30lte_swa_open_04.dtb|^always' eureka/arch/arm64/boot/dts/Makefile
           echo "M30 board DTS files:"
           find "$DST" -maxdepth 1 -type f -name '*m30*' -printf '%f\n' | sort
 
