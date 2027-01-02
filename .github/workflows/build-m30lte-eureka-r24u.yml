@@ -134,7 +134,24 @@ jobs:
           fi
           mv "$DONOR" "$DONOR.m30-reference-only"
           test ! -e "$DONOR"
-          echo "Legacy M30 SELinux headers moved out of Eureka's include search path."
+          # KernelSU also adds -I../../security/selinux ahead of Eureka's
+          # -I../security/selinux. That path resolves to the donor tree's
+          # ss/policydb.h, which lacks android_netlink_route and its policy
+          # config flag. Keep the donor copy but remove only that shadowing
+          # subdirectory from the compiler-visible path.
+          DONOR_SS="$GITHUB_WORKSPACE/security/selinux/ss"
+          EUREKA_POLICYDB="$GITHUB_WORKSPACE/eureka/security/selinux/ss/policydb.h"
+          test -f "$DONOR_SS/policydb.h"
+          test -f "$EUREKA_POLICYDB"
+          grep -q 'android_netlink_route' "$EUREKA_POLICYDB"
+          grep -q 'POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE' "$EUREKA_POLICYDB"
+          if grep -q 'android_netlink_route' "$DONOR_SS/policydb.h"; then
+            echo "Donor policydb unexpectedly has the Eureka field; refusing automatic move."
+            exit 1
+          fi
+          mv "$DONOR_SS" "$DONOR_SS.m30-reference-only"
+          test ! -e "$DONOR_SS"
+          echo "Legacy M30 SELinux include and policydb headers moved out of Eureka's include search path."
 
       - name: Audit SELinux header visibility before compilation
         working-directory: eureka
@@ -144,7 +161,9 @@ jobs:
           grep -nE 'ifndef|define|LABEL_INITIALIZED|struct bpf_security_struct' security/selinux/include/objsec.h
           grep -Rnw --include='*.h' --include='*.c' security/selinux include -e '_SELINUX_OBJSEC_H_' | head -80 || true
           test ! -e "$GITHUB_WORKSPACE/security/selinux/include"
+          test ! -e "$GITHUB_WORKSPACE/security/selinux/ss"
           grep -nE 'LABEL_INITIALIZED|bpf_security_struct' security/selinux/include/objsec.h
+          grep -nE 'android_netlink_route|POLICYDB_CONFIG_ANDROID_NETLINK_ROUTE' security/selinux/ss/policydb.h
           grep -E 'CONFIG_SECURITY_SELINUX|CONFIG_BPF_SYSCALL' out/.config || true
           echo "No source/header guard rewriting is performed."
 
