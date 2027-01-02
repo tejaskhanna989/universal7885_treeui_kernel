@@ -82,20 +82,44 @@ jobs:
           test -f "$DST/exynos7904-m30lte_swa_open_04.dts"
           python3 - <<'PY'
           from pathlib import Path
+          k = Path("eureka/arch/arm64/Kconfig.exynos")
+          ks = k.read_text()
+          kmarker = "config MACH_EXYNOS7885_JACKPOTLTE_GLOBAL"
+          kblock = """config MACH_EXYNOS7885_M30_GLOBAL
+          \\tbool "Build DTB image for SM-M305"
+          \\tdepends on SOC_EXYNOS7885
+          \\tdefault n
+          \\thelp
+          \\t  Enable native device-tree targets for Samsung Galaxy M30 (SM-M305F).
+
+          """
+          if "config MACH_EXYNOS7885_M30_GLOBAL" not in ks:
+              if kmarker not in ks:
+                  raise SystemExit(f"Cannot find insertion point in {k}")
+              ks = ks.replace(kmarker, kblock + kmarker, 1)
+              k.write_text(ks)
+          assert "config MACH_EXYNOS7885_M30_GLOBAL" in k.read_text()
+
           p = Path("eureka/arch/arm64/boot/dts/Makefile")
-          s = p.read_text()
-          entry = "dtb-y += exynos/dtb/exynos7904-m30lte_swa_open_04.dtb"
-          if entry not in s:
-              marker = "always"
-              i = s.find(marker)
-              if i < 0:
-                  raise SystemExit(f"Could not find Kbuild always assignment in {p}")
-              s = s[:i] + entry + "\n" + s[i:]
-              p.write_text(s)
-          assert entry in p.read_text()
-          print(f"Registered M30 rev04 DTB before always := in {p}")
+          ds = p.read_text()
+          dmarker = "dtbo-$(CONFIG_MACH_EXYNOS7885_JACKPOTLTE_GLOBAL) :="
+          dblock = """dtb-$(CONFIG_MACH_EXYNOS7885_M30_GLOBAL) := \\\\
+          \\texynos/dtb/exynos7904-m30lte_swa_open_00.dtb \\\\
+          \\texynos/dtb/exynos7904-m30lte_swa_open_01.dtb \\\\
+          \\texynos/dtb/exynos7904-m30lte_swa_open_03.dtb \\\\
+          \\texynos/dtb/exynos7904-m30lte_swa_open_04.dtb
+
+          """
+          if "dtb-$(CONFIG_MACH_EXYNOS7885_M30_GLOBAL)" not in ds:
+              if dmarker not in ds:
+                  raise SystemExit(f"Cannot find DTB insertion point in {p}")
+              ds = ds.replace(dmarker, dblock + dmarker, 1)
+              p.write_text(ds)
+          for rev in ("00", "01", "03", "04"):
+              assert f"exynos7904-m30lte_swa_open_{rev}.dtb" in p.read_text()
+          print("Added native M30 machine Kconfig and all four M30 DTB targets.")
           PY
-          grep -nE 'exynos7904-m30lte_swa_open_04.dtb|^always' eureka/arch/arm64/boot/dts/Makefile
+          grep -nE 'MACH_EXYNOS7885_M30_GLOBAL|exynos7904-m30lte_swa_open_(00|01|03|04).dtb|^always' eureka/arch/arm64/Kconfig.exynos eureka/arch/arm64/boot/dts/Makefile
           echo "M30 board DTS files:"
           find "$DST" -maxdepth 1 -type f -name '*m30*' -printf '%f\n' | sort
 
@@ -108,7 +132,36 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           export CLANG_TRIPLE=aarch64-linux-gnu-
-          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r full/exynos7885-m20_defconfig
+          make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r full/exynos7885-a30_defconfig
+          # Convert the closest native Exynos7904/A30 baseline into an explicit
+          # M30 configuration; Eureka has no native M30 machine selector.
+          ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30_OPEN
+          ./scripts/config --file out/.config --disable CONFIG_MACH_EXYNOS7885_A30s_OPEN
+          ./scripts/config --disable CONFIG_MACH_EXYNOS7885_M20_OPEN
+          ./scripts/config --enable CONFIG_MACH_EXYNOS7885_M30_GLOBAL
+          ./scripts/config --disable CONFIG_CAMERA_M20
+          ./scripts/config --enable CONFIG_CAMERA_M30
+          ./scripts/config --disable CONFIG_CAMERA_CIS_2P6_OBJ
+          ./scripts/config --enable CONFIG_CAMERA_CIS_3L6_OBJ
+          ./scripts/config --enable CONFIG_CAMERA_CIS_GC5035_OBJ
+          ./scripts/config --disable CONFIG_CAMERA_ACT_ZC535_OBJ
+          ./scripts/config --enable CONFIG_CAMERA_ACT_DW9808_OBJ
+          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR
+          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_FRONT
+          ./scripts/config --enable CONFIG_CAMERA_EEPROM_SUPPORT_REAR3
+          ./scripts/config --disable CONFIG_TOUCHSCREEN_HIMAX_COMMON
+          ./scripts/config --enable CONFIG_TOUCHSCREEN_MELFAS_MSS100
+          ./scripts/config --disable CONFIG_SENSORS_TC3XXK_M20
+          ./scripts/config --enable CONFIG_SENSORS_TC3XXK
+          ./scripts/config --enable CONFIG_SENSORS_TC3XXK_M30
+          ./scripts/config --disable CONFIG_SENSORS_GP2AP110S
+          ./scripts/config --enable CONFIG_SENSORS_STK3X3X
+          ./scripts/config --disable CONFIG_MALI_TMIX_R26P0
+          ./scripts/config --enable CONFIG_MALI_TMIX_R19P0
+          ./scripts/config --enable CONFIG_MALI_DMA_BUF_LEGACY_COMPAT
+          ./scripts/config --enable CONFIG_MALI_SEC_VK_BOOST
+          ./scripts/config --module CONFIG_MALI_KUTF
+          ./scripts/config --disable CONFIG_EXYNOS_DECON_LCD_EA8076_A30
           # M30 stock uses the EA8076 panel, not the donor M20 HX83112A panel.
           ./scripts/config --file out/.config --disable CONFIG_EXYNOS_DECON_LCD_HX83112A_M20
           ./scripts/config --file out/.config --enable CONFIG_EXYNOS_DECON_LCD_EA8076_M30
@@ -134,9 +187,39 @@ jobs:
           ./scripts/config --file out/.config --disable CONFIG_KSU_TRACEPOINT_HOOK
           ./scripts/config --file out/.config --enable CONFIG_KSU_SUSFS
           make O=out ARCH=arm64 ANDROID_MAJOR_VERSION=r olddefconfig
+          grep -qx 'CONFIG_MACH_EXYNOS7885_M30_GLOBAL=y' out/.config
+          if grep -qx 'CONFIG_MACH_EXYNOS7885_M20_OPEN=y' out/.config || grep -qx 'CONFIG_MACH_EXYNOS7885_A30_OPEN=y' out/.config; then
+            echo "A-series/M20 machine selector remained enabled in the M30 build" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_CAMERA_M30=y' out/.config
+          if grep -qx 'CONFIG_CAMERA_M20=y' out/.config; then
+            echo "M20 camera configuration must not be selected for M30" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_TOUCHSCREEN_MELFAS_MSS100=y' out/.config
+          if grep -qx 'CONFIG_TOUCHSCREEN_HIMAX_COMMON=y' out/.config; then
+            echo "Himax touchscreen configuration must not be selected for M30" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_SENSORS_TC3XXK_M30=y' out/.config
+          if grep -qx 'CONFIG_SENSORS_TC3XXK_M20=y' out/.config; then
+            echo "M20 TC3XXK sensor configuration must not be selected for M30" >&2
+            exit 1
+          fi
+          grep -qx 'CONFIG_SENSORS_STK3X3X=y' out/.config
+          grep -qx 'CONFIG_MALI_TMIX_R19P0=y' out/.config
+          if grep -qx 'CONFIG_MALI_TMIX_R26P0=y' out/.config; then
+            echo "M30 must not use the A30 R26P0 Mali selection" >&2
+            exit 1
+          fi
           grep -qx 'CONFIG_EXYNOS_DECON_LCD_EA8076_M30=y' out/.config
           if grep -qx 'CONFIG_EXYNOS_DECON_LCD_HX83112A_M20=y' out/.config; then
             echo "M20 HX83112A panel must not be selected for M30" >&2
+            exit 1
+          fi
+          if grep -qx 'CONFIG_EXYNOS_DECON_LCD_EA8076_A30=y' out/.config; then
+            echo "A30 panel driver must not be selected for M30" >&2
             exit 1
           fi
           grep -qx 'CONFIG_EXYNOS_DECON_MDNIE=y' out/.config
@@ -245,14 +328,17 @@ jobs:
             OBJDUMP=llvm-objdump STRIP=llvm-strip V=1 \
             Image dtbs 2>&1 | tee out/build.log
           test -s out/arch/arm64/boot/Image
+          for rev in 00 01 03 04; do
+            DTB="out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_$rev.dtb"
+            test -s "$DTB"
+            COMPAT="$(fdtget -t s "$DTB" / compatible)"
+            echo "M30 rev$rev root compatible: $COMPAT"
+            case " $COMPAT " in
+              *" samsung, M30 SWA OPEN rev03 "*) ;;
+              *) echo "Unexpected M30 root identity in rev$rev DTB" >&2; exit 1 ;;
+            esac
+          done
           DTB=out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb
-          test -s "$DTB"
-          COMPAT="$(fdtget -t s "$DTB" / compatible)"
-          echo "M30 root compatible: $COMPAT"
-          case " $COMPAT " in
-            *" samsung, M30 SWA OPEN rev03 "*) ;;
-            *) echo "Stock M30 rev03 identity is required for hardware rev 4+" >&2; exit 1 ;;
-          esac
           MODEM_IF="$(fdtget -t x "$DTB" /reserved-memory/modem_if reg)"
           CP_LOG="$(fdtget -t x "$DTB" /reserved-memory/cp_ram_logging reg)"
           SHMEM_CP="$(fdtget -t x "$DTB" /shmem@F6E00000 shmem,cp_size)"
@@ -293,7 +379,9 @@ jobs:
           cp eureka/out/m30-config-audit.txt artifacts/ 2>/dev/null || true
           cp eureka/out/arch/arm64/boot/Image artifacts/Image 2>/dev/null || true
           cp eureka/out/arch/arm64/boot/dtb.img artifacts/dtb.img 2>/dev/null || true
-          cp eureka/out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_04.dtb artifacts/m30lte-rev04.dtb 2>/dev/null || true
+          for rev in 00 01 03 04; do
+            cp "eureka/out/arch/arm64/boot/dts/exynos/dtb/exynos7904-m30lte_swa_open_$rev.dtb" "artifacts/m30lte-rev$rev.dtb" 2>/dev/null || true
+          done
           cp eureka-source-commit.txt artifacts/ 2>/dev/null || true
           cp eureka/out/build.log artifacts/ 2>/dev/null || true
           if [ -f eureka/out/arch/arm64/boot/Image ]; then
