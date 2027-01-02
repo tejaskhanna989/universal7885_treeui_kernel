@@ -16,13 +16,13 @@
 #include "exynos7904-m30lte-sensor-r01.dtsi"
 
 / {
-	model = "Samsung M30LTE SWA OPEN rev03 board based on EXYNOS7904";
+	model = "Samsung M30LTE SWA OPEN rev04 board based on EXYNOS7904";
 	model_info-chip = <7885>;
 	model_info-platform = "android";
 	model_info-subtype = "samsung";
 	model_info-hw_rev = <4>;
 	model_info-hw_rev_end = <255>;
-	compatible = "samsung, M30 SWA OPEN rev03", "samsung,Universal7904";
+	compatible = "samsung, M30 SWA OPEN rev04", "samsung,Universal7904";
 
 	 /* USIM DETECTION FOR CP */
 	usim_det {
@@ -39,4 +39,3 @@
 		};
 	};
 };
-
