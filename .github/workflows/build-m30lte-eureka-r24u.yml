@@ -84,7 +84,7 @@ jobs:
               i = s.find(marker)
               if i < 0:
                   raise SystemExit(f"Could not find Kbuild always assignment in {p}")
-              s = s[:i] + entry + "\\n" + s[i:]
+              s = s[:i] + entry + "\n" + s[i:]
               p.write_text(s)
           assert entry in p.read_text()
           print(f"Registered M30 rev04 DTB before always := in {p}")
