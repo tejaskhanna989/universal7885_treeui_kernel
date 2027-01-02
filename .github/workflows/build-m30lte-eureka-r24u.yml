@@ -167,6 +167,24 @@ jobs:
           grep -E 'CONFIG_SECURITY_SELINUX|CONFIG_BPF_SYSCALL' out/.config || true
           echo "No source/header guard rewriting is performed."
 
+      - name: Adapt FIMC binary stat call to Eureka VFS API
+        working-directory: eureka
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("drivers/media/platform/exynos/fimc-legacy/fimc-is-binary.c")
+          s = p.read_text()
+          old = "vfs_getattr(&file->f_path, &st)"
+          new = "vfs_getattr(&file->f_path, &st, STATX_BASIC_STATS, AT_STATX_SYNC_AS_STAT)"
+          if s.count(old) != 1:
+              raise SystemExit(f"expected exactly one legacy vfs_getattr call in {p}")
+          p.write_text(s.replace(old, new))
+          print(f"Updated {p}: vfs_getattr now requests basic stats with normal sync semantics.")
+          PY
+          grep -nF 'vfs_getattr(&file->f_path, &st, STATX_BASIC_STATS, AT_STATX_SYNC_AS_STAT)' \
+            drivers/media/platform/exynos/fimc-legacy/fimc-is-binary.c
+
       - name: Build kernel and M30 rev04 device tree
         working-directory: eureka
         run: |
